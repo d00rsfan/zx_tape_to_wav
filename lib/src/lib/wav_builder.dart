@@ -8,6 +8,7 @@ import 'extensions.dart';
 import 'tape_block_info.dart';
 import 'writers/bass_boost_writer.dart';
 import 'writers/binary_writer.dart';
+import 'writers/meander_writer.dart';
 import 'writers/sine_writer.dart';
 import 'writers/tapir_writer.dart';
 
@@ -47,7 +48,7 @@ class WavBuilder {
   BinaryWriter _determineWriter(AudioFilterType filterType) {
     switch (filterType) {
       case AudioFilterType.none:
-        return BinaryWriter();
+        return MeanderWriter();
       case AudioFilterType.bassBoost:
         return BassBoostWriter(frequency);
       case AudioFilterType.tapir:

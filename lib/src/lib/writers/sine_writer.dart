@@ -32,8 +32,19 @@ class SineWriter extends BinaryWriter {
   void _flush() {
     if (_seriesLen <= 0) return;
     var sign = _seriesVal ? 1.0 : -1.0;
+    // Midpoint sampling: treat each generated PCM sample as the center of its
+    // sample interval. The half-sine therefore has its zero crossings at pulse
+    // boundaries, i.e. between the last sample of one run and the first sample
+    // of the next run. This avoids explicit zero-valued boundary samples and
+    // gives a cleaner sign transition for zero-crossing / Schmitt-style
+    // detectors.
+    //
+    // For a run of equal-length pulses this is still an exact discrete sine
+    // wave, just shifted by half a sample. The peak lands exactly on a sample
+    // for odd _seriesLen; for even _seriesLen it is split symmetrically across
+    // the two center samples.
     for (var i = 0; i < _seriesLen; i++) {
-      var s = sign * sin(pi * i / _seriesLen);
+      var s = sign * sin(pi * (i + 0.5) / _seriesLen);
       var v = (s * Definitions.signalValue).round();
       super.writeSample(v);
     }

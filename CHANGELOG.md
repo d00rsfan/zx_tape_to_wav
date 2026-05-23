@@ -1,3 +1,8 @@
+## 1.2.1
+
+- `SineWriter` now uses midpoint sampling: the half-sine is parameterised over `(i + 0.5)/N` instead of `i/N`, so each PCM sample represents the centre of its sample interval and the zero crossings land exactly between pulse runs. Removes the explicit zero-valued boundary samples (cleaner sign transition for zero-crossing / Schmitt-style detectors) without changing pulse duration or amplitude envelope.
+- Add `MeanderWriter` as a dedicated writer for `AudioFilterType.none` (sibling of `BassBoostWriter`, `SineWriter`, `TapirWriter`). Behaviour unchanged — `BinaryWriter` keeps its role as the shared base class.
+
 ## 1.2.0
 
 - Add `AudioFilterType.sine` — harmonic-clean output that replaces every rectangular half-period with a half-sine arc of the same duration. Runs of equal-length pulses (e.g. pilot tone) become a mathematically clean sine wave, eliminating the odd-harmonic content of a square wave. Reduces speaker buzz and improves recording fidelity when writing back to magnetic tape (linear region of the B-H curve, no saturation transients at edges).
