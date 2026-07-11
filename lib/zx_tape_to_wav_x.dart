@@ -1,4 +1,4 @@
-/// Easy Flutter library to convert .TAP/.TZX files (a data format for ZX-Spectrum emulator) into sound WAV file.
+/// Easy Flutter library to convert .TAP/.TZX files (a data format for ZX-Spectrum emulator) and ZX81 .P files into sound WAV file.
 
 library zx_tape_to_wav_x;
 

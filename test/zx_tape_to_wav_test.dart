@@ -1,8 +1,70 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zx_tape_to_wav_x/src/lib/enums.dart';
 import 'package:zx_tape_to_wav_x/zx_tape_to_wav_x.dart';
+
+/// Builds a synthetic ZX81 .p image: [totalLen] bytes of a deterministic
+/// pattern with the E_LINE system variable (file offset 11, little-endian)
+/// claiming a region of [eLineLen] bytes (defaults to the whole file).
+Uint8List buildPFile(int totalLen, {int? eLineLen}) {
+  var bytes = Uint8List(totalLen);
+  for (var i = 0; i < totalLen; i++) {
+    bytes[i] = (i * 37 + 1) & 0xff;
+  }
+  var eLine = 0x4009 + (eLineLen ?? totalLen);
+  bytes[11] = eLine & 0xff;
+  bytes[12] = (eLine >> 8) & 0xff;
+  return bytes;
+}
+
+/// Decodes ZX81 tape audio (8-bit unsigned PCM, produced with
+/// AudioFilterType.none) back into bits by counting pulses per bit: a run
+/// of low samples longer than [bitEndLowRun] terminates a bit, 4 pulses
+/// decode to 0 and 9 to 1. Returns the packed bytes and asserts the pulse
+/// counts and framing are exactly canonical along the way.
+List<int> decodeZx81Wav(Uint8List wav) {
+  var samples = wav.sublist(44);
+  // In-bit lows are ~520 T (~7 samples at 44.1 kHz); the low closing a bit
+  // lasts ~4689 T (~59 samples). Anything longer than ~590 us ends a bit.
+  const bitEndLowRun = 26;
+  var bits = <int>[];
+  var pulseCount = 0;
+  var lowRun = 0;
+  var wasHigh = false;
+  void closeBit() {
+    expect(pulseCount == 4 || pulseCount == 9, true,
+        reason: 'bit must consist of 4 or 9 pulses, got $pulseCount');
+    bits.add(pulseCount == 9 ? 1 : 0);
+    pulseCount = 0;
+  }
+
+  for (var s in samples) {
+    var high = s >= 128;
+    if (high) {
+      if (!wasHigh) {
+        if (lowRun >= bitEndLowRun && pulseCount > 0) closeBit();
+        pulseCount++;
+      }
+      lowRun = 0;
+    } else {
+      lowRun++;
+    }
+    wasHigh = high;
+  }
+  if (pulseCount > 0) closeBit();
+
+  expect(bits.length % 8, 0, reason: 'bit stream must frame into bytes');
+  var bytes = <int>[];
+  for (var i = 0; i < bits.length; i += 8) {
+    var b = 0;
+    for (var j = 0; j < 8; j++) {
+      b = (b << 1) | bits[i + j];
+    }
+    bytes.add(b);
+  }
+  return bytes;
+}
 
 void main() async {
   test('test tzx conversion', () async {
@@ -72,6 +134,128 @@ void main() async {
                 '$filter: block $i end (offset+duration) must equal next block start (or total samples for last)');
       }
     }
+  });
+
+  test('zx81 .p round-trip: name and data decode back from the WAV', () async {
+    var input = buildPFile(160);
+    var tape = await ZxTape.create(input, fileName: 'TEST.P');
+    expect(tape.tapeType, TapeType.p);
+
+    var result = await tape.toWavBytesWithBlocks(
+      frequency: 44100,
+      audioFilterType: AudioFilterType.none,
+    );
+
+    expect(result.blocks.length, 2);
+    var program = result.blocks.first;
+    expect(program.typeName, 'Program');
+    expect(program.title, 'TEST');
+    expect(program.isHeader, true);
+    expect(program.dataLength, 160);
+    expect(result.blocks.last.typeName, 'Pause');
+    expect(result.warnings, isEmpty);
+
+    // 'TEST' in ZX81 codes, bit 7 set on the last character.
+    var expected = <int>[0x39, 0x2a, 0x38, 0xb9, ...input];
+    expect(decodeZx81Wav(result.wavBytes), expected);
+
+    // 2 s lead-in silence: the first pulse's leading low edge (~520 T) puts
+    // the first high sample just after 88200.
+    var samples = result.wavBytes.sublist(44);
+    var firstHigh = samples.indexWhere((s) => s >= 128);
+    expect(firstHigh - 88200, inInclusiveRange(4, 9));
+
+    // 2 s trailing pause after the last pulse (plus the ~4169 T bit gap).
+    var lastHigh = samples.lastIndexWhere((s) => s >= 128);
+    expect(samples.length - 1 - lastHigh, greaterThanOrEqualTo(88200));
+    expect(samples.length - 1 - lastHigh, lessThan(88500));
+  });
+
+  test('zx81 .p converts under every audio filter with contiguous blocks',
+      () async {
+    var input = buildPFile(160);
+    for (var filter in [
+      AudioFilterType.bassBoost,
+      AudioFilterType.none,
+      AudioFilterType.sine,
+      AudioFilterType.tapir,
+    ]) {
+      var tape = await ZxTape.create(input, fileName: 'test.p');
+      var result = await tape.toWavBytesWithBlocks(
+        frequency: 44100,
+        audioFilterType: filter,
+      );
+      var totalAudioSamples = result.wavBytes.length - 44;
+      expect(result.blocks.first.sampleOffset, 0,
+          reason: '$filter: first block must start at 0');
+      for (var i = 0; i < result.blocks.length; i++) {
+        var b = result.blocks[i];
+        var durSamples = (b.duration.inMicroseconds * 44100 / 1000000).round();
+        var nextStart = i + 1 < result.blocks.length
+            ? result.blocks[i + 1].sampleOffset
+            : totalAudioSamples;
+        expect(b.sampleOffset + durSamples, equals(nextStart),
+            reason: '$filter: block $i end must equal next block start');
+      }
+    }
+  });
+
+  test('zx81 .p: bytes past the E_LINE region are padding and not played',
+      () async {
+    var input = buildPFile(200, eLineLen: 160);
+    var tape = await ZxTape.create(input, fileName: 'padded.81');
+    expect(tape.tapeType, TapeType.p);
+
+    var result = await tape.toWavBytesWithBlocks(
+      frequency: 44100,
+      audioFilterType: AudioFilterType.none,
+    );
+    expect(result.blocks.first.dataLength, 160);
+
+    var decoded = decodeZx81Wav(result.wavBytes);
+    // name ('PADDED' = 6 chars) + truncated data
+    expect(decoded.length, 6 + 160);
+    expect(decoded.sublist(6), input.sublist(0, 160));
+  });
+
+  test('zx81 .p: implausible files are not recognized', () async {
+    // E_LINE announces a region larger than the file (truncated dump).
+    var truncated = await ZxTape.create(buildPFile(160, eLineLen: 300),
+        fileName: 'bad.p');
+    expect(truncated.tapeType, TapeType.unknown);
+
+    // Too short to even hold the system variables area.
+    var tiny = await ZxTape.create(buildPFile(50), fileName: 'tiny.p');
+    expect(tiny.tapeType, TapeType.unknown);
+
+    // Without a .p/.81 file name the same valid bytes stay unrecognized.
+    var unhinted = await ZxTape.create(buildPFile(160));
+    expect(unhinted.tapeType, TapeType.unknown);
+  });
+
+  test('zx81 .p: a valid TAP wrongly named .p is still detected as TAP',
+      () async {
+    var header = Uint8List(21);
+    header[0] = 19; // block length, little-endian
+    // flag 0x00, type 0x00, then 10-byte name + 3 words, checksum last
+    var checksum = 0;
+    for (var i = 2; i < 20; i++) {
+      checksum ^= header[i];
+    }
+    header[20] = checksum;
+    var tape = await ZxTape.create(header, fileName: 'game.p');
+    expect(tape.tapeType, TapeType.tap);
+  });
+
+  test('zx81 .p: name encoding uppercases and maps unsupported characters',
+      () async {
+    var tape = await ZxTape.create(buildPFile(160),
+        fileName: 'roms/Mazogs (1982)!.p');
+    var result = await tape.toWavBytesWithBlocks(
+      frequency: 44100,
+      audioFilterType: AudioFilterType.none,
+    );
+    expect(result.blocks.first.title, 'MAZOGS (1982)?');
   });
 
   test('test block info from tap', () async {

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Dart/Flutter library that converts ZX Spectrum `.TAP` and `.TZX` tape image files into `.WAV` audio files. Published to pub.dev as `zx_tape_to_wav_x` (maintained fork of `zx_tape_to_wav`).
+Dart/Flutter library that converts ZX Spectrum `.TAP`/`.TZX` and ZX81 `.P`/`.81` tape image files into `.WAV` audio files. Published to pub.dev as `zx_tape_to_wav_x` (maintained fork of `zx_tape_to_wav`).
 
 ## Commands
 
@@ -20,7 +20,7 @@ flutter test --name 'test tzx conversion'  # Run a single test by name
 
 **Key layers:**
 
-- **`ZxTape`** (`lib/src/zx_tape.dart`) — Public facade. Factory `create()` detects tape type (TAP vs TZX via magic bytes), `toWavBytes()` orchestrates conversion. Blocks are lazily parsed.
+- **`ZxTape`** (`lib/src/zx_tape.dart`) — Public facade. Factory `create()` detects tape type (TZX via magic bytes, TAP via first-block checksum, ZX81 .p via the optional `fileName` extension plus an E_LINE plausibility check), `toWavBytes()` orchestrates conversion. Blocks are lazily parsed.
 - **Block hierarchy** (`lib/src/lib/blocks.dart`) — `BlockBase` subclasses model 17+ TZX block types (standard/turbo/pure data, tones, pulses, loops, generalized data, metadata). Each block type maps to a TZX block ID.
 - **`WavBuilder`** (`lib/src/lib/wav_builder.dart`) — Synthesizes audio samples from blocks. Manages CPU/sound time synchronization via LCM. Handles loop/jump control blocks. Generates RIFF WAV headers.
 - **Audio filters** (`lib/src/lib/writers/`) — Strategy pattern with `BinaryWriter` (no filter), `BassBoostWriter` (IIR biquad at 250Hz/20dB), and `TapirWriter` (analog microphone circuit simulation based on Tapir 1.0). `AudioFilterType.heuristic` auto-selects Tapir for generalized data blocks, otherwise BassBoost.

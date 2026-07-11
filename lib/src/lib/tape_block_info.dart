@@ -48,6 +48,11 @@ class TapeBlockInfo {
         typeName = 'Data';
       }
       dataLength = data.length;
+    } else if (block is Zx81DataBlock) {
+      typeName = 'Program';
+      title = block.programName;
+      dataLength = block.data.length;
+      isHeader = true;
     } else if (block is PureToneBlock) {
       typeName = 'Tone';
     } else if (block is PulseSequenceBlock) {

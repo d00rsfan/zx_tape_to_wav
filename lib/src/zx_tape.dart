@@ -12,20 +12,26 @@ class ZxTape {
 
   var _tapeType = TapeType.unknown;
 
-  /// A type of source byte array (TAP or TZX)
+  /// A type of source byte array (TAP, TZX or ZX81 .P)
   TapeType get tapeType => _tapeType;
 
   /// Static method of creating an instance of ZxTape object.
   /// Incoming byte array must be specified.
-  static Future<ZxTape> create(Uint8List bytes) async {
-    var tape = ZxTape._create(bytes.buffer.asByteData());
+  ///
+  /// [fileName] is optional but required to recognize ZX81 .p/.81 files:
+  /// they carry no magic bytes, so detection relies on the extension plus a
+  /// plausibility check of the E_LINE system variable. For .p files the name
+  /// is also encoded onto the tape as the ZX81 program name.
+  static Future<ZxTape> create(Uint8List bytes, {String? fileName}) async {
+    var tape = ZxTape._create(bytes.buffer.asByteData(), fileName);
     return tape;
   }
 
   final ByteData _data;
+  final String? _fileName;
 
-  ZxTape._create(this._data) {
-    _tapeType = _detectTapeType(_data);
+  ZxTape._create(this._data, [this._fileName]) {
+    _tapeType = _detectTapeType(_data, _fileName);
   }
 
   Future _load() async {
@@ -34,6 +40,17 @@ class ZxTape {
     }
 
     _reader = ReadBuffer(_data);
+
+    if (_tapeType == TapeType.p) {
+      // A .p file is a single continuous stream. The loader stops by itself
+      // once the region announced by E_LINE has arrived, so any bytes past
+      // it are padding and are not played.
+      _blocks.add(Zx81DataBlock(0, _reader!,
+          name: Zx81DataBlock.encodeName(_fileName),
+          dataLength: _pFileDataLength(_data)));
+      _blocks.add(PauseOrStopTheTapeBlock(1, _reader!, duration: 2000));
+      return;
+    }
 
     // skipping headers
     switch (_tapeType) {
@@ -82,8 +99,13 @@ class ZxTape {
         warnings: builder.warnings);
   }
 
-  static TapeType _detectTapeType(ByteData data) {
+  static TapeType _detectTapeType(ByteData data, String? fileName) {
     try {
+      // checking zx81 .p — no magic bytes, so only ever attempted when the
+      // file name says so, and confirmed by an E_LINE plausibility check
+      if (_hasPFileExtension(fileName) && _isValidPFile(data)) {
+        return TapeType.p;
+      }
       // checking tzx
       var reader = ReadBuffer(data);
       var magic = reader.getInt64();
@@ -100,6 +122,30 @@ class ZxTape {
 
     return TapeType.unknown;
   }
+
+  static bool _hasPFileExtension(String? fileName) {
+    var name = fileName?.toLowerCase();
+    if (name == null) return false;
+    return name.endsWith('.p') || name.endsWith('.81');
+  }
+
+  // A .p file is the ZX81 memory dump from 0x4009 up to (exclusively) the
+  // address held by the E_LINE system variable, which sits at 0x4014 and
+  // therefore at file offset 11. A plausible file spans at least the whole
+  // system variables area (0x4009..0x407C) and is no shorter than the
+  // region E_LINE announces.
+  static const int _pFileOrg = 0x4009;
+  static const int _pFileELineOffset = 0x4014 - _pFileOrg;
+  static const int _pFileMinLength = 0x407d - _pFileOrg;
+
+  static bool _isValidPFile(ByteData data) {
+    if (data.lengthInBytes < _pFileMinLength) return false;
+    var length = _pFileDataLength(data);
+    return length >= _pFileMinLength && length <= data.lengthInBytes;
+  }
+
+  static int _pFileDataLength(ByteData data) =>
+      data.getUint16(_pFileELineOffset, Endian.little) - _pFileOrg;
 
   Future<BlockBase?> _readBlock(int index) async {
     var reader = _reader!;

@@ -1,6 +1,6 @@
 # zx_tape_to_wav_x [![License Apache 2.0](https://img.shields.io/badge/license-Apache%20License%202.0-green.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-Flutter library to convert [.TAP/.TZX](https://documentation.help/BASin/format_tape.html) files (a data format for ZX-Spectrum emulator) into [sound WAV file](https://en.wikipedia.org/wiki/WAV). Maintained fork of [zx_tape_to_wav](https://pub.dev/packages/zx_tape_to_wav) with Generalized Data block support and Tapir analog audio filter.
+Flutter library to convert [.TAP/.TZX](https://documentation.help/BASin/format_tape.html) files (a data format for ZX-Spectrum emulator) and ZX81 [.P](https://k1.spdns.de/Develop/Projects/zasm/Info/O80%20and%20P81%20Format.txt) files into [sound WAV file](https://en.wikipedia.org/wiki/WAV). Maintained fork of [zx_tape_to_wav](https://pub.dev/packages/zx_tape_to_wav) with Generalized Data block support and Tapir analog audio filter.
 
 ## In Memory of Andriy S'omak
 

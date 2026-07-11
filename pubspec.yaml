@@ -1,10 +1,10 @@
 name: zx_tape_to_wav_x
 description: >
-  Flutter library to convert ZX Spectrum .TAP/.TZX tape files to WAV audio.
-  Maintained fork of zx_tape_to_wav with Generalized Data block support
-  and Tapir analog audio filter.
+  Flutter library to convert ZX Spectrum .TAP/.TZX and ZX81 .P tape files
+  to WAV audio. Maintained fork of zx_tape_to_wav with Generalized Data
+  block support and Tapir analog audio filter.
 
-version: 1.2.1
+version: 1.3.0
 
 homepage: https://github.com/d00rsfan/zx_tape_to_wav
 

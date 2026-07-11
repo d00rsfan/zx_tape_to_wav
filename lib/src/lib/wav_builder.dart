@@ -153,6 +153,10 @@ class WavBuilder {
       if (block.tailMs > 0) {
         _addPause(block.tailMs);
       }
+    } else if (block is Zx81DataBlock) {
+      _addPause(Zx81DataBlock.leadInMs);
+      block.name.forEach(_addZx81Byte);
+      block.data.forEach(_addZx81Byte);
     } else if (block is PureToneBlock) {
       for (var i = 0; i < block.pulses; i++) {
         _addEdge(block.pulseLen);
@@ -189,6 +193,24 @@ class WavBuilder {
         }
       });
       if (block.tailMs > 0) _addPause(block.tailMs);
+    }
+  }
+
+  // A ZX81 byte is sent MSB first, each bit as a burst of pulses (4 for "0",
+  // 9 for "1") closed by a silence gap. Pulses are emitted low half first,
+  // so the level is always back at low when the gap starts and the gap
+  // simply extends the final low half-period (520 + 4169 = 4689 T of low
+  // between the last pulse of one bit and the first pulse of the next).
+  void _addZx81Byte(int value) {
+    for (var i = 7; i >= 0; i--) {
+      var pulses = value & (1 << i) != 0
+          ? Zx81DataBlock.onePulses
+          : Zx81DataBlock.zeroPulses;
+      for (var j = 0; j < pulses; j++) {
+        _addEdge(Zx81DataBlock.pulseLowLen);
+        _addEdge(Zx81DataBlock.pulseHighLen);
+      }
+      _continuePrevious(Zx81DataBlock.bitGapLen);
     }
   }
 

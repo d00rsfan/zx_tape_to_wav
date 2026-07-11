@@ -472,6 +472,74 @@ class CustomInfoBlock extends BlockBase {
   }
 }
 
+// zx81 .p file: one continuous stream — the program name in ZX81 character
+// codes (bit 7 set on the last one) followed by the memory dump the machine
+// loads at 0x4009. There is no pilot tone and no sync pulse; each bit is a
+// burst of pulses closed by a silence gap.
+class Zx81DataBlock extends BlockBase {
+  // Pulse timings in 3.5 MHz T-states, matching the canonical ZX81 encoding
+  // (the ZX81 example of the TZX 1.20 specification: 530/520 T pulse halves,
+  // a bit ends with a low level lasting 4689 T in total).
+  static const int pulseHighLen = 530; // ~151 us
+  static const int pulseLowLen = 520; // ~149 us
+  // Held after the last pulse of a bit. The synthesizer emits every pulse
+  // low half first, so the gap excludes the next bit's leading low edge.
+  static const int bitGapLen = 4689 - pulseLowLen;
+  static const int zeroPulses = 4;
+  static const int onePulses = 9;
+  // The ROM writes 5 s of silence before the data; 2 s is plenty for a
+  // loader that is already waiting, and keeps the tape short.
+  static const int leadInMs = 2000;
+
+  static const int _maxNameLength = 32;
+  static const String _charset =
+      ' ??????????"£\$:?()><=+-*/;,.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  /// Program name as ZX81 character codes, bit 7 set on the last one.
+  final Uint8List name;
+
+  final int _dataLength;
+  Uint8List _data = Uint8List(0);
+
+  Uint8List get data => _data;
+
+  /// The tape name decoded back to text, for display purposes.
+  String get programName => name.map((code) => _charset[code & 0x3f]).join();
+
+  Zx81DataBlock(int index, ReadBuffer reader,
+      {required this.name, required int dataLength})
+      : _dataLength = dataLength,
+        super(index, reader);
+
+  @override
+  void _loadData(ReadBuffer reader) {
+    _data = reader.getUint8List(_dataLength);
+  }
+
+  /// Encodes a host file name into ZX81 name codes: directories and the
+  /// extension are stripped, letters are uppercased, characters outside the
+  /// ZX81 set become '?', and bit 7 marks the last character.
+  static Uint8List encodeName(String? fileName) {
+    var base = (fileName ?? '').split(RegExp(r'[/\\]')).last;
+    var dot = base.lastIndexOf('.');
+    if (dot > 0) base = base.substring(0, dot);
+    base = base.toUpperCase();
+    if (base.length > _maxNameLength) base = base.substring(0, _maxNameLength);
+    var codes = base.codeUnits.map(_charCode).toList();
+    if (codes.isEmpty) codes = [_charset.indexOf('P', 0x0b)];
+    codes[codes.length - 1] |= 0x80;
+    return Uint8List.fromList(codes);
+  }
+
+  static int _charCode(int unit) {
+    if (unit == 0x20) return 0; // space
+    // Skip the placeholder slots 0x01..0x0a so '?' resolves to its real
+    // code 0x0f rather than the first placeholder.
+    var index = _charset.indexOf(String.fromCharCode(unit), 0x0b);
+    return index >= 0 ? index : 0x0f; // '?' for anything not in the set
+  }
+}
+
 // 0x5A
 class GlueBlock extends BlockBase {
   GlueBlock(int index, ReadBuffer reader) : super(index, reader);

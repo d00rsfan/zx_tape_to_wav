@@ -1,3 +1,8 @@
+## 1.3.0
+
+- **ZX81 .p/.81 support** — `ZxTape.create()` accepts an optional `fileName`; files named `.p` or `.81` whose E_LINE system variable passes a plausibility check are recognized as `TapeType.p` and converted to the canonical ZX81 tape signal: no pilot tone, each bit a burst of 530/520 T-state pulses (4 for "0", 9 for "1") closed by a 4689 T silence gap, with 2 s of lead-in silence before the stream. The program name (derived from the file name, mapped to the ZX81 character set, bit 7 set on the last character) is encoded onto the tape before the data, so both `LOAD ""` and `LOAD "NAME"` work on the machine. Bytes past the region announced by E_LINE are treated as padding and not played. Block metadata reports a single `Program` block with the decoded name as title, followed by the usual trailing `Pause`.
+- All audio filters (`bassBoost`, `none`, `sine`, `tapir`) apply to ZX81 output as well; `heuristic` resolves to `bassBoost` for .p files.
+
 ## 1.2.1
 
 - `SineWriter` now uses midpoint sampling: the half-sine is parameterised over `(i + 0.5)/N` instead of `i/N`, so each PCM sample represents the centre of its sample interval and the zero crossings land exactly between pulse runs. Removes the explicit zero-valued boundary samples (cleaner sign transition for zero-crossing / Schmitt-style detectors) without changing pulse duration or amplitude envelope.
