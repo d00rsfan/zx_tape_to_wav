@@ -285,4 +285,68 @@ void main() async {
     expect(result.blocks.last.sampleOffset < totalAudioSamples, true,
         reason: 'Last block offset should be within WAV audio data');
   });
+
+  test('generalized symbols apply start flags before their first pulse',
+      () async {
+    var tape = await ZxTape.create(_buildGeneralizedFlagTzx());
+    var result = await tape.toWavBytesWithBlocks(
+      frequency: 44100,
+      audioFilterType: AudioFilterType.none,
+    );
+
+    // Metadata before the recording must not emit samples or shift it.
+    expect(result.blocks.first.typeName, 'Unknown');
+    expect(result.blocks[1].typeName, 'Data');
+    expect(result.blocks[1].sampleOffset, 0);
+    expect(result.blocks[1].timeOffset, Duration.zero);
+
+    // Four one-pulse symbols use flags toggle, unchanged, force-low and
+    // force-high. Each pulse is 3500 T (~44 samples), so their midpoints must
+    // be high, low, low and high respectively. Every pulse also flips the
+    // ending level for the following symbol.
+    var samples = result.wavBytes.sublist(44);
+    expect(samples[20], 255);
+    expect(samples[65], 0);
+    expect(samples[109], 0);
+    expect(samples[153], 255);
+  });
+}
+
+Uint8List _buildGeneralizedFlagTzx() {
+  var block = BytesBuilder();
+  _addUint16(block, 0); // No tail pause in this block.
+  _addUint32(block, 0); // No pilot/sync symbols.
+  block.addByte(0); // Maximum pilot pulses (unused).
+  block.addByte(0); // Pilot alphabet size (unused).
+  _addUint32(block, 4); // Four data symbols.
+  block.addByte(1); // One pulse per symbol.
+  block.addByte(4); // Four symbols in the data alphabet.
+  for (var flag = 0; flag < 4; flag++) {
+    block.addByte(flag);
+    _addUint16(block, 3500);
+  }
+  block.addByte(0x1b); // Symbol indexes 0, 1, 2, 3 (two bits each).
+
+  var blockBytes = block.toBytes();
+  var tzx = BytesBuilder()
+    ..add('ZXTape!'.codeUnits)
+    ..addByte(0x1a)
+    ..add(<int>[1, 20])
+    ..addByte(0x30)
+    ..addByte(4)
+    ..add('meta'.codeUnits)
+    ..addByte(0x19);
+  _addUint32(tzx, blockBytes.length);
+  tzx.add(blockBytes);
+  return tzx.toBytes();
+}
+
+void _addUint16(BytesBuilder target, int value) {
+  var data = ByteData(2)..setUint16(0, value, Endian.little);
+  target.add(data.buffer.asUint8List());
+}
+
+void _addUint32(BytesBuilder target, int value) {
+  var data = ByteData(4)..setUint32(0, value, Endian.little);
+  target.add(data.buffer.asUint8List());
 }

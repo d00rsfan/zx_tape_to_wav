@@ -1,3 +1,12 @@
+## 1.3.1
+
+- Fix TZX Generalized Data Block waveform generation: apply each symbol's
+  start-level flag before its first pulse and emit an edge after every pulse.
+  Previously the first pulse used the preceding level for some flags and its
+  closing edge could be omitted, leaving subsequent pulses in the wrong phase.
+  Standard-speed, turbo, pure-data, tone, and pulse-sequence blocks are
+  unchanged.
+
 ## 1.3.0
 
 - **ZX81 .p/.81 support** — `ZxTape.create()` accepts an optional `fileName`; files named `.p` or `.81` whose E_LINE system variable passes a plausibility check are recognized as `TapeType.p` and converted to the canonical ZX81 tape signal: no pilot tone, each bit a burst of 530/520 T-state pulses (4 for "0", 9 for "1") closed by a 4689 T silence gap, with 2 s of lead-in silence before the stream. The program name (derived from the file name, mapped to the ZX81 character set, bit 7 set on the last character) is encoded onto the tape before the data, so both `LOAD ""` and `LOAD "NAME"` work on the machine. Bytes past the region announced by E_LINE are treated as padding and not played. Block metadata reports a single `Program` block with the decoded name as title, followed by the usual trailing `Pause`.

@@ -169,27 +169,11 @@ class WavBuilder {
       _addPause(block.duration);
     } else if (block is GeneralizedDataBlock) {
       block.data.forEach((item) {
+        _startGeneralizedSymbol(item.t);
         for (var i = 0; i < item.d.length; i++) {
           var s = item.d[i];
           if (s == 0) break;
-          if (i != 0) {
-            _addEdge(s);
-            continue;
-          }
-          switch (item.t) {
-            case 0:
-              _addEdge(s);
-              break;
-            case 1:
-              _continuePrevious(s);
-              break;
-            case 2:
-              _setLevel(false, s);
-              break;
-            case 3:
-              _setLevel(true, s);
-              break;
-          }
+          _addEdge(s);
         }
       });
       if (block.tailMs > 0) _addPause(block.tailMs);
@@ -214,9 +198,26 @@ class WavBuilder {
     }
   }
 
-  void _setLevel(bool level, int len) {
-    _appendLevelBool(len, _currentLevel);
-    _currentLevel = level;
+  // TZX generalized-data symbol flags describe the level at the *start* of
+  // the symbol. Every listed pulse then ends with an edge, including the
+  // first one. Applying the flag after writing that first pulse loses its
+  // closing edge for flags 1-3 and gives the symbol the wrong phase.
+  void _startGeneralizedSymbol(int flag) {
+    switch (flag) {
+      case 0:
+        _currentLevel = !_currentLevel;
+        break;
+      case 1:
+        break;
+      case 2:
+        _currentLevel = false;
+        break;
+      case 3:
+        _currentLevel = true;
+        break;
+      default:
+        throw ArgumentError('Invalid generalized symbol flag $flag');
+    }
   }
 
   void _appendLevel(int len, int lvl) {

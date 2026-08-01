@@ -4,7 +4,7 @@ description: >
   to WAV audio. Maintained fork of zx_tape_to_wav with Generalized Data
   block support and Tapir analog audio filter.
 
-version: 1.3.0
+version: 1.3.1
 
 homepage: https://github.com/d00rsfan/zx_tape_to_wav
 
