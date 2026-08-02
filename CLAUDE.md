@@ -37,6 +37,13 @@ flutter pub publish --dry-run # Verify package is ready for publishing
 
 The `analysis_options.yaml` includes `package:lints/core.yaml` — the same ruleset pub.dev uses for scoring. Any lint violations will cost points on pub.dev.
 
+- Keep the `pubspec.yaml` `description` in plain English and between 60 and
+  180 characters; pub.dev uses only its beginning in search results and
+  deducts package-score points outside that range.
+- Metadata or package-score cleanup must not change the package version,
+  update the changelog, create a release, or publish unless explicitly
+  requested.
+
 ## Conventions
 
 - Dart 3 (SDK >=3.0.0 <4.0.0)
