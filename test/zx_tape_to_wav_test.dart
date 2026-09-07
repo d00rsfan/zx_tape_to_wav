@@ -115,7 +115,8 @@ void main() async {
         frequency: 44100,
         audioFilterType: filter,
       );
-      var totalAudioSamples = result.wavBytes.length - 44;
+      var totalAudioSamples = ByteData.sublistView(result.wavBytes)
+          .getUint32(40, Endian.little);
 
       expect(result.blocks.first.sampleOffset, 0,
           reason: '$filter: first block must start at 0');
@@ -185,7 +186,8 @@ void main() async {
         frequency: 44100,
         audioFilterType: filter,
       );
-      var totalAudioSamples = result.wavBytes.length - 44;
+      var totalAudioSamples = ByteData.sublistView(result.wavBytes)
+          .getUint32(40, Endian.little);
       expect(result.blocks.first.sampleOffset, 0,
           reason: '$filter: first block must start at 0');
       for (var i = 0; i < result.blocks.length; i++) {
@@ -281,7 +283,8 @@ void main() async {
     // Verify first block starts at 0
     expect(result.blocks.first.sampleOffset, 0);
     // Verify last block doesn't exceed WAV data (WAV has 44-byte header)
-    var totalAudioSamples = result.wavBytes.length - 44;
+    var totalAudioSamples = ByteData.sublistView(result.wavBytes)
+          .getUint32(40, Endian.little);
     expect(result.blocks.last.sampleOffset < totalAudioSamples, true,
         reason: 'Last block offset should be within WAV audio data');
   });
@@ -300,12 +303,11 @@ void main() async {
     expect(result.blocks[1].sampleOffset, 0);
     expect(result.blocks[1].timeOffset, Duration.zero);
 
-    // Four one-pulse symbols use flags toggle, unchanged, force-low and
-    // force-high. Each pulse is 3500 T (~44 samples), so their midpoints must
-    // be high, low, low and high respectively. Every pulse also flips the
-    // ending level for the following symbol.
+    // Four one-pulse symbols use flags edge, unchanged, force-low and
+    // force-high. The default edge is already included in the builder's next
+    // pulse level; "unchanged" prolongs that first low pulse.
     var samples = result.wavBytes.sublist(44);
-    expect(samples[20], 255);
+    expect(samples[20], 0);
     expect(samples[65], 0);
     expect(samples[109], 0);
     expect(samples[153], 255);

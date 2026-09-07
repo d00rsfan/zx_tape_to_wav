@@ -36,7 +36,11 @@ class TapeBlockInfo {
 
     if (block is DataBlock) {
       final data = block.data;
-      isHeader = data.isNotEmpty && data[0] < 128;
+      isHeader =
+          block is! PureDataBlock &&
+          data.length == 19 &&
+          data[0] == 0 &&
+          data[1] <= 3;
 
       if (isHeader && data.length >= 12) {
         final headerType = data[1];
@@ -61,7 +65,22 @@ class TapeBlockInfo {
       typeName = 'Pause';
     } else if (block is GeneralizedDataBlock) {
       typeName = 'Data';
+      dataLength = block.symbolCount;
+    } else if (block is DirectRecordingBlock) {
+      typeName = 'Direct Recording';
       dataLength = block.data.length;
+    } else if (block is CswRecordingBlock) {
+      typeName = 'CSW Recording';
+    } else if (block is C64RomBlock) {
+      typeName = 'C64 ROM Data';
+      dataLength = block.data.length;
+    } else if (block is C64TurboBlock) {
+      typeName = 'C64 Turbo Data';
+      dataLength = block.data.length;
+    } else if (block is StopIf48KBlock) {
+      typeName = 'Stop (48K)';
+    } else if (block is SetSignalLevelBlock) {
+      typeName = 'Signal Level';
     } else {
       typeName = 'Unknown';
     }

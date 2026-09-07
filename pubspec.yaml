@@ -1,7 +1,7 @@
 name: zx_tape_to_wav_x
-description: Convert ZX Spectrum TAP/TZX and ZX81 P tape images to WAV audio, with generalized-data support and multiple output filters.
+description: Convert Spectrum TAP/TZX and ZX81 P tapes to WAV, with extended TZX blocks, 44.1/48 kHz PCM and multiple audio filters.
 
-version: 1.3.1
+version: 1.4.0
 
 homepage: https://github.com/d00rsfan/zx_tape_to_wav
 
@@ -10,11 +10,12 @@ environment:
   flutter: ">=3.41.0"
 
 dependencies:
+  archive: ^4.2.0
   flutter:
     sdk: flutter
 
 dev_dependencies:
-  test: ^1.30.0
+  test: ^1.31.1
   flutter_test:
     sdk: flutter
   lints: ^6.1.0

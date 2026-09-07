@@ -4,11 +4,12 @@ import 'package:zx_tape_to_wav_x/src/lib/tape_conversion_result.dart';
 import 'package:zx_tape_to_wav_x/src/lib/wav_builder.dart';
 
 import 'lib/blocks.dart';
+import 'lib/tape_reader.dart';
+import 'lib/tzx_playback_options.dart';
 
 class ZxTape {
-  ReadBuffer? _reader;
-
   final List<BlockBase> _blocks = [];
+  bool _loaded = false;
 
   var _tapeType = TapeType.unknown;
 
@@ -23,7 +24,10 @@ class ZxTape {
   /// plausibility check of the E_LINE system variable. For .p files the name
   /// is also encoded onto the tape as the ZX81 program name.
   static Future<ZxTape> create(Uint8List bytes, {String? fileName}) async {
-    var tape = ZxTape._create(bytes.buffer.asByteData(), fileName);
+    var tape = ZxTape._create(
+      ByteData.sublistView(Uint8List.fromList(bytes)),
+      fileName,
+    );
     return tape;
   }
 
@@ -34,69 +38,111 @@ class ZxTape {
     _tapeType = _detectTapeType(_data, _fileName);
   }
 
-  Future _load() async {
+  void _load() {
     if (_tapeType == TapeType.unknown) {
       throw new ArgumentError('Incompatible data format.');
     }
 
-    _reader = ReadBuffer(_data);
+    final reader = TapeReader(_data);
+    // Commit only a complete parse. A failed conversion can be retried without
+    // rendering the prefix that happened to parse successfully.
+    final parsed = <BlockBase>[];
 
     if (_tapeType == TapeType.p) {
       // A .p file is a single continuous stream. The loader stops by itself
       // once the region announced by E_LINE has arrived, so any bytes past
       // it are padding and are not played.
-      _blocks.add(Zx81DataBlock(0, _reader!,
+      parsed.add(
+        Zx81DataBlock(
+          0,
+          reader,
           name: Zx81DataBlock.encodeName(_fileName),
-          dataLength: _pFileDataLength(_data)));
-      _blocks.add(PauseOrStopTheTapeBlock(1, _reader!, duration: 2000));
-      return;
-    }
-
-    // skipping headers
-    switch (_tapeType) {
-      case TapeType.tzx:
-        // skipping header, setting zero position for rich data
-        _reader!.getUint8List(10);
-        break;
-      default:
-        break;
-    }
-
-    var index = 0;
-    while (_reader!.hasRemaining) {
-      var block = await _readBlock(index);
-      if (block != null) {
-        _blocks.add(block);
-        index++;
+          dataLength: _pFileDataLength(_data),
+        ),
+      );
+    } else {
+      if (_tapeType == TapeType.tzx) {
+        reader.getUint8List(8);
+        final major = reader.getUint8();
+        final minor = reader.getUint8();
+        if (major != 1) {
+          throw FormatException(
+            'Unsupported TZX version $major.$minor',
+            null,
+            8,
+          );
+        }
+      }
+      while (reader.hasRemaining) {
+        final index = parsed.length;
+        final offset = reader.offset;
+        final id = _tapeType == TapeType.tzx ? reader.getUint8() : null;
+        try {
+          parsed.add(
+            id == null
+                ? DataBlock(index, reader)
+                : _readTzxBlock(index, id, reader),
+          );
+        } on FormatException catch (error) {
+          final type = id == null
+              ? 'TAP'
+              : 'TZX 0x${id.toRadixString(16).padLeft(2, '0')}';
+          throw FormatException(
+            '$type block #$index at byte $offset: ${error.message}',
+            null,
+            error.offset ?? offset,
+          );
+        }
       }
     }
-    _blocks.add(PauseOrStopTheTapeBlock(index, _reader!, duration: 2000));
+    _blocks.addAll(parsed);
+    _loaded = true;
   }
 
-  /// Returns WAV content as array of bytes.
-  Future<Uint8List> toWavBytes(
-      {int frequency = 44100,
-      audioFilterType = AudioFilterType.heuristic,
-      Function(int percents)? progress}) async {
-    if (_blocks.isEmpty) await _load();
+  /// Returns unsigned 8-bit mono PCM WAV content. [frequency] is the PCM sample
+  /// rate in Hz (48000 by default); 44100 is also supported.
+  Future<Uint8List> toWavBytes({
+    int frequency = 48000,
+    AudioFilterType audioFilterType = AudioFilterType.heuristic,
+    TzxPlaybackOptions tzxOptions = const TzxPlaybackOptions(),
+    Function(int percents)? progress,
+  }) async {
+    if (!_loaded) _load();
 
-    var builder = WavBuilder(_blocks, frequency, progress,
-        audioFilterType: audioFilterType);
+    var builder = WavBuilder(
+      _blocks,
+      frequency,
+      progress,
+      audioFilterType: audioFilterType,
+      tzxOptions: tzxOptions,
+      appendTrailingPause: true,
+    );
     return builder.toBytes();
   }
 
   /// Returns WAV content and block metadata.
-  Future<TapeConversionResult> toWavBytesWithBlocks(
-      {int frequency = 44100,
-      audioFilterType = AudioFilterType.heuristic,
-      Function(int percents)? progress}) async {
-    if (_blocks.isEmpty) await _load();
+  Future<TapeConversionResult> toWavBytesWithBlocks({
+    int frequency = 48000,
+    AudioFilterType audioFilterType = AudioFilterType.heuristic,
+    TzxPlaybackOptions tzxOptions = const TzxPlaybackOptions(),
+    Function(int percents)? progress,
+  }) async {
+    if (!_loaded) _load();
 
-    var builder = WavBuilder(_blocks, frequency, progress,
-        audioFilterType: audioFilterType);
+    var builder = WavBuilder(
+      _blocks,
+      frequency,
+      progress,
+      audioFilterType: audioFilterType,
+      tzxOptions: tzxOptions,
+      appendTrailingPause: true,
+    );
     var wavBytes = builder.toBytes();
-    return TapeConversionResult(wavBytes, builder.blockInfos,
-        warnings: builder.warnings);
+    return TapeConversionResult(
+      wavBytes,
+      builder.blockInfos,
+      warnings: builder.warnings,
+    );
   }
 
   static TapeType _detectTapeType(ByteData data, String? fileName) {
@@ -107,13 +153,12 @@ class ZxTape {
         return TapeType.p;
       }
       // checking tzx
-      var reader = ReadBuffer(data);
-      var magic = reader.getInt64();
-      if (magic == 0x1a2165706154585a) {
+      if (data.lengthInBytes >= 8 &&
+          data.getUint64(0, Endian.little) == 0x1a2165706154585a) {
         return TapeType.tzx;
       }
       // checking tap
-      reader = ReadBuffer(data);
+      var reader = TapeReader(data);
       var testBlock = DataBlock(0, reader);
       if (testBlock.isCheckSumValid) return TapeType.tap;
     } catch (_) {
@@ -147,62 +192,73 @@ class ZxTape {
   static int _pFileDataLength(ByteData data) =>
       data.getUint16(_pFileELineOffset, Endian.little) - _pFileOrg;
 
-  Future<BlockBase?> _readBlock(int index) async {
-    var reader = _reader!;
-
-    switch (_tapeType) {
-      case TapeType.tap:
-        return DataBlock(index, reader);
-      case TapeType.tzx:
-        var blockType = reader.getUint8();
-        switch (blockType) {
-          // case 0x0:
-          //   return null;
-          case 0x10:
-            return StandardSpeedDataBlock(index, reader);
-          case 0x11:
-            return TurboSpeedDataBlock(index, reader);
-          case 0x12:
-            return PureToneBlock(index, reader);
-          case 0x13:
-            return PulseSequenceBlock(index, reader);
-          case 0x14:
-            return PureDataBlock(index, reader);
-          case 0x19:
-            return GeneralizedDataBlock(index, reader);
-          case 0x20:
-          case 0x2A:
-            return PauseOrStopTheTapeBlock(index, reader);
-          case 0x21:
-            return GroupStartBlock(index, reader);
-          case 0x22:
-            return GroupEndBlock(index, reader);
-          case 0x23:
-            return JumpToBlock(index, reader);
-          case 0x24:
-            return LoopStartBlock(index, reader);
-          case 0x25:
-            return LoopEndBlock(index, reader);
-          case 0x28:
-            return SelectBlock(index, reader);
-          case 0x30:
-            return TextDescriptionBlock(index, reader);
-          case 0x31:
-            return MessageBlock(index, reader);
-          case 0x32:
-            return ArchiveInfoBlock(index, reader);
-          case 0x33:
-            return HardwareTypeBlock(index, reader);
-          case 0x35:
-            return CustomInfoBlock(index, reader);
-          case 0x5A:
-            return GlueBlock(index, reader);
-          default:
-            throw new ArgumentError(
-                'Unexpected type 0x${blockType.toRadixString(16)} of block #$index');
-        }
+  BlockBase _readTzxBlock(int index, int blockType, TapeReader reader) {
+    switch (blockType) {
+      case 0x10:
+        return StandardSpeedDataBlock(index, reader);
+      case 0x11:
+        return TurboSpeedDataBlock(index, reader);
+      case 0x12:
+        return PureToneBlock(index, reader);
+      case 0x13:
+        return PulseSequenceBlock(index, reader);
+      case 0x14:
+        return PureDataBlock(index, reader);
+      case 0x15:
+        return DirectRecordingBlock(index, reader);
+      case 0x16:
+        return C64RomBlock(index, reader);
+      case 0x17:
+        return C64TurboBlock(index, reader);
+      case 0x18:
+        return CswRecordingBlock(index, reader);
+      case 0x19:
+        return GeneralizedDataBlock(index, reader);
+      case 0x20:
+        return PauseOrStopTheTapeBlock(index, reader);
+      case 0x2A:
+        return StopIf48KBlock(index, reader);
+      case 0x2B:
+        return SetSignalLevelBlock(index, reader);
+      case 0x21:
+        return GroupStartBlock(index, reader);
+      case 0x22:
+        return GroupEndBlock(index, reader);
+      case 0x23:
+        return JumpToBlock(index, reader);
+      case 0x24:
+        return LoopStartBlock(index, reader);
+      case 0x25:
+        return LoopEndBlock(index, reader);
+      case 0x26:
+        return CallSequenceBlock(index, reader);
+      case 0x27:
+        return ReturnFromSequenceBlock(index, reader);
+      case 0x28:
+        return SelectBlock(index, reader);
+      case 0x30:
+        return TextDescriptionBlock(index, reader);
+      case 0x31:
+        return MessageBlock(index, reader);
+      case 0x32:
+        return ArchiveInfoBlock(index, reader);
+      case 0x33:
+        return HardwareTypeBlock(index, reader);
+      case 0x34:
+        return EmulationInfoBlock(index, reader);
+      case 0x35:
+        return CustomInfoBlock(index, reader);
+      case 0x40:
+        return SnapshotBlock(index, reader);
+      case 0x5A:
+        return GlueBlock(index, reader);
       default:
-        return null;
+        if (blockType < 0x10) {
+          throw FormatException(
+            'Unsupported TZX block ID 0x${blockType.toRadixString(16).padLeft(2, '0')}',
+          );
+        }
+        return ExtensionBlock(index, reader, blockType);
     }
   }
 }

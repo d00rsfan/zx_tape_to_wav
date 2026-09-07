@@ -1,3 +1,38 @@
+## 1.4.0
+
+- Default PCM output to **48000 Hz**. Both WAV APIs accept optional
+  `frequency: 44100` or `frequency: 48000`; other rates now raise an
+  `ArgumentError`. All filters and block timings use the chosen rate.
+- Fix `0x2A` Stop-if-48K parsing to consume its complete four-byte length
+  field, preventing the spurious `Unexpected type 0x0` error on the next block.
+- Add Direct Recording (`0x15`), CSW RLE/Z-RLE (`0x18`), Call/Return
+  (`0x26`/`0x27`) and Set Signal Level (`0x2B`) rendering. CSW uses cumulative
+  source timing to preserve pulse timing when resampling.
+- Fix signed, relative jumps and selection offsets. Execute selection menus
+  and Call sequences, support loops within calls and calls within loops, and
+  reject invalid targets and runaway execution.
+- Add `TzxPlaybackOptions` for selection callbacks, 48K targeting, stopping
+  at tape stop markers and configurable conversion limits. By default,
+  conversion continues past stops and chooses the first menu entry, reporting
+  both decisions through conversion warnings.
+- Fix generalized symbol phase: a default edge must not be applied twice.
+  Repeated one-pulse pilot symbols now alternate correctly and same-level
+  symbols prolong the preceding pulse. Preserve pilot runs and packed symbols
+  in memory instead of expanding potentially enormous streams during parsing.
+- Add legacy C64 ROM/turbo blocks (`0x16`/`0x17`). Consume legacy emulator
+  settings (`0x34`) and snapshots (`0x40`) with warnings, and skip unknown
+  length-prefixed extensions with warnings.
+- Add bounded little-endian parsing, declared-length and symbol validation,
+  CSW decompression/checksum limits, TZX version/glue validation, correct
+  handling of typed-data slices and safe retries after parse failures.
+- Correct the standard ROM header pilot count to 8063, finish pauses at low
+  signal level, fix RIFF file lengths and word padding, and reduce PCM buffer
+  memory use. Block offsets exclude padding; progress remains monotonic.
+- Fix the example's package import and add waveform, control-flow, malformed
+  input, legacy block and sample-rate regression coverage.
+- Update `archive` to ^4.2.0, `test` to ^1.31.1 and dependency lockfiles to
+  the latest versions compatible with the Flutter SDK.
+
 ## 1.3.1
 
 - Fix TZX Generalized Data Block waveform generation: apply each symbol's
