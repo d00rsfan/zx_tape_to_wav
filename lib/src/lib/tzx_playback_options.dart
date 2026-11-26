@@ -6,6 +6,7 @@ typedef TzxSelectBlock = int Function(int blockIndex, List<SelectInfo> choices);
 
 /// Policies for rendering an interactive tape to a finite WAV file.
 class TzxPlaybackOptions {
+  /// Creates a playback policy with optional menu, stop, and conversion limits.
   const TzxPlaybackOptions({
     this.selectBlock,
     this.stopAtStopBlock = false,
@@ -28,6 +29,10 @@ class TzxPlaybackOptions {
   /// Finite execution limits protect against cyclic or excessively large tapes.
   /// Increase these explicitly when converting a known, longer recording.
   final int maxBlockVisits;
+
+  /// Maximum number of signal operations the renderer may process.
   final int maxSignalOperations;
+
+  /// Maximum duration of the generated audio, including the trailing pause.
   final Duration maxDuration;
 }

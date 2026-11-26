@@ -1,15 +1,32 @@
 import 'blocks.dart';
 
+/// Location and metadata of one block in the rendered WAV.
 class TapeBlockInfo {
+  /// Zero-based position in the rendered block list, including repeated visits.
   final int index;
+
+  /// Display label for the block, such as Program, Data, Tone, or Pause.
   final String typeName;
+
+  /// Program name or enclosing group name when available.
   final String? title;
+
+  /// Payload size in bytes, or symbol count for generalized data.
   final int? dataLength;
+
+  /// Whether this block is a Spectrum file header or a named ZX81 program.
   final bool isHeader;
+
+  /// Number of PCM samples preceding this block in the WAV data chunk.
   final int sampleOffset;
+
+  /// Time from the start of the audio to the first sample of this block.
   final Duration timeOffset;
+
+  /// Playback time occupied by this block at the selected sample rate.
   final Duration duration;
 
+  /// Creates metadata for a block at the given sample and time offsets.
   TapeBlockInfo({
     required this.index,
     required this.typeName,
@@ -21,6 +38,7 @@ class TapeBlockInfo {
     required this.duration,
   });
 
+  /// Derives metadata from a parsed block and its half-open PCM sample range.
   factory TapeBlockInfo.fromBlock(
     BlockBase block,
     int index,

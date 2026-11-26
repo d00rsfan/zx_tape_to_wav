@@ -7,6 +7,7 @@ import 'lib/blocks.dart';
 import 'lib/tape_reader.dart';
 import 'lib/tzx_playback_options.dart';
 
+/// A tape image that can be rendered to WAV audio with optional block timings.
 class ZxTape {
   final List<BlockBase> _blocks = [];
   bool _loaded = false;

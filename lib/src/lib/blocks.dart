@@ -619,10 +619,15 @@ class ReturnFromSequenceBlock extends BlockBase {
 }
 
 // 0x28
+/// One destination offered by a TZX selection menu.
 class SelectInfo {
+  /// Signed jump distance in source blocks, measured from the menu block.
   final int offset;
+
+  /// Menu text stored in the tape image for this choice.
   final String description;
 
+  /// Creates a menu entry with its relative destination and display text.
   SelectInfo(this.offset, this.description);
 }
 

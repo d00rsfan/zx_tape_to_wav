@@ -27,12 +27,12 @@ class TapirWriter extends BinaryWriter {
   static const _bpe_0 =
       1 / (_r2 * _c2) + (1 / _r1 + 1 / _r2 + 1 / _r4_0 + 1 / _r5) / _c3;
 
-//400 ohm
+  //400 ohm
   static const double _l1_1 = -329.09278654170789459;
   static const double _l2_1 = -4847.7751093943390815;
   static const double _l3_1 = -326465.98924692109588;
 
-//1400 ohm
+  //1400 ohm
   static const double _l1_0 = -320.03611409086466826;
   static const double _l2_0 = -3485.9490113606652408;
   static const double _l3_0 = -149265.44344597704151;
@@ -45,7 +45,8 @@ class TapirWriter extends BinaryWriter {
   int _seriesLen = 0;
 
   TapirWriter(this.frequency) {
-    _a = -(_ucc * _r4_1 / (_r4_1 + _r5)) *
+    _a =
+        -(_ucc * _r4_1 / (_r4_1 + _r5)) *
         ((1 / (_r2 * _c2 * _r2 * _c2) +
                     (1 / (_r2 * _c3) + _l2_1 + _l3_1) / (_r2 * _c2) +
                     _l2_1 * _l3_1) /
@@ -53,7 +54,8 @@ class TapirWriter extends BinaryWriter {
             ((_bpe_1 + _l2_1 + _l3_1) /
                 (_r2 * _c2 * (_l1_1 - _l2_1) * (_l1_1 - _l3_1))) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_1 - _l2_1) * (_l1_1 - _l3_1))));
-    _b = -(_ucc * _r4_1 / (_r4_1 + _r5)) *
+    _b =
+        -(_ucc * _r4_1 / (_r4_1 + _r5)) *
         ((1 / (_r2 * _c2 * _r2 * _c2) +
                     (1 / (_r2 * _c3) + _l1_1 + _l3_1) / (_r2 * _c2) +
                     _l1_1 * _l3_1) /
@@ -61,7 +63,8 @@ class TapirWriter extends BinaryWriter {
             ((_bpe_1 + _l1_1 + _l3_1) /
                 (_r2 * _c2 * (_l1_1 - _l2_1) * (_l3_1 - _l2_1))) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_1 - _l2_1) * (_l3_1 - _l2_1))));
-    _c = -(_ucc * _r4_1 / (_r4_1 + _r5)) *
+    _c =
+        -(_ucc * _r4_1 / (_r4_1 + _r5)) *
         ((1 / (_r2 * _c2 * _r2 * _c2) +
                     (1 / (_r2 * _c3) + _l1_1 + _l2_1) / (_r2 * _c2) +
                     _l1_1 * _l2_1) /
@@ -79,15 +82,18 @@ class TapirWriter extends BinaryWriter {
         var expL11 = fastexp(_l1_1 * _t);
         var expL21 = fastexp(_l2_1 * _t);
         var expL31 = fastexp(_l3_1 * _t);
-        _u2 = _ucc * _r4_1 / (_r4_1 + _r5) +
+        _u2 =
+            _ucc * _r4_1 / (_r4_1 + _r5) +
             _a * expL11 +
             _b * expL21 +
             _c * expL31;
-        _u3 = _ucc * _r4_1 / (_r4_1 + _r5) +
+        _u3 =
+            _ucc * _r4_1 / (_r4_1 + _r5) +
             _a * (1 + _l1_1 * _r2 * _c2) * expL11 +
             _b * (1 + _l2_1 * _r2 * _c2) * expL21 +
             _c * (1 + _l3_1 * _r2 * _c2) * expL31;
-        _u1 = _ucc * _r4_1 / (_r4_1 + _r5) +
+        _u1 =
+            _ucc * _r4_1 / (_r4_1 + _r5) +
             _a *
                 (_l1_1 * _l1_1 * _r2 * _c2 * _r1 * _c3 +
                     _l1_1 *
@@ -122,15 +128,18 @@ class TapirWriter extends BinaryWriter {
         var expL10 = fastexp(_l1_0 * _t);
         var expL20 = fastexp(_l2_0 * _t);
         var expL30 = fastexp(_l3_0 * _t);
-        _u2 = _ucc * _r4_0 / (_r4_0 + _r5) +
+        _u2 =
+            _ucc * _r4_0 / (_r4_0 + _r5) +
             _a * expL10 +
             _b * expL20 +
             _c * expL30;
-        _u3 = _ucc * _r4_0 / (_r4_0 + _r5) +
+        _u3 =
+            _ucc * _r4_0 / (_r4_0 + _r5) +
             _a * (1 + _l1_0 * _r2 * _c2) * expL10 +
             _b * (1 + _l2_0 * _r2 * _c2) * expL20 +
             _c * (1 + _l3_0 * _r2 * _c2) * expL30;
-        _u1 = _ucc * _r4_0 / (_r4_0 + _r5) +
+        _u1 =
+            _ucc * _r4_0 / (_r4_0 + _r5) +
             _a *
                 (_l1_0 * _l1_0 * _r2 * _c2 * _r1 * _c3 +
                     _l1_0 *
@@ -167,7 +176,8 @@ class TapirWriter extends BinaryWriter {
       _t = 0;
 
       if (level) {
-        _a = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _a =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l2_1 + _l3_1) / (_r2 * _c2) +
                         _l2_1 * _l3_1) /
                     ((_l1_1 - _l2_1) * (_l1_1 - _l3_1))) *
@@ -177,7 +187,8 @@ class TapirWriter extends BinaryWriter {
                 (_u3 - _ucc * _r4_1 / (_r4_1 + _r5)) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_1 - _l2_1) * (_l1_1 - _l3_1))) *
                 (_u1 - _ucc * _r4_1 / (_r4_1 + _r5));
-        _b = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _b =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l1_1 + _l3_1) / (_r2 * _c2) +
                         _l1_1 * _l3_1) /
                     ((_l1_1 - _l2_1) * (_l3_1 - _l2_1))) *
@@ -187,7 +198,8 @@ class TapirWriter extends BinaryWriter {
                 (_u3 - _ucc * _r4_1 / (_r4_1 + _r5)) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_1 - _l2_1) * (_l3_1 - _l2_1))) *
                 (_u1 - _ucc * _r4_1 / (_r4_1 + _r5));
-        _c = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _c =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l1_1 + _l2_1) / (_r2 * _c2) +
                         _l1_1 * _l2_1) /
                     ((_l1_1 - _l3_1) * (_l2_1 - _l3_1))) *
@@ -198,7 +210,8 @@ class TapirWriter extends BinaryWriter {
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_1 - _l3_1) * (_l2_1 - _l3_1))) *
                 (_u1 - _ucc * _r4_1 / (_r4_1 + _r5));
       } else {
-        _a = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _a =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l2_0 + _l3_0) / (_r2 * _c2) +
                         _l2_0 * _l3_0) /
                     ((_l1_0 - _l2_0) * (_l1_0 - _l3_0))) *
@@ -208,7 +221,8 @@ class TapirWriter extends BinaryWriter {
                 (_u3 - _ucc * _r4_0 / (_r4_0 + _r5)) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_0 - _l2_0) * (_l1_0 - _l3_0))) *
                 (_u1 - _ucc * _r4_0 / (_r4_0 + _r5));
-        _b = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _b =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l1_0 + _l3_0) / (_r2 * _c2) +
                         _l1_0 * _l3_0) /
                     ((_l1_0 - _l2_0) * (_l3_0 - _l2_0))) *
@@ -218,7 +232,8 @@ class TapirWriter extends BinaryWriter {
                 (_u3 - _ucc * _r4_0 / (_r4_0 + _r5)) +
             (1 / (_r2 * _c2 * _r1 * _c3 * (_l1_0 - _l2_0) * (_l3_0 - _l2_0))) *
                 (_u1 - _ucc * _r4_0 / (_r4_0 + _r5));
-        _c = ((1 / (_r2 * _c2 * _r2 * _c2) +
+        _c =
+            ((1 / (_r2 * _c2 * _r2 * _c2) +
                         (1 / (_r2 * _c3) + _l1_0 + _l2_0) / (_r2 * _c2) +
                         _l1_0 * _l2_0) /
                     ((_l1_0 - _l3_0) * (_l2_0 - _l3_0))) *

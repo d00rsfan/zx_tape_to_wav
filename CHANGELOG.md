@@ -1,3 +1,10 @@
+## 1.4.1
+
+- Document the audio filters, block offsets, TZX menu choices, conversion
+  limits, and WAV result fields.
+- Update the minimum compatible `archive` release to 4.7.1 and the test
+  dependency to 1.32.0. Validate with Flutter 3.50.1 and Dart 3.14.0.
+
 ## 1.4.0
 
 - Default PCM output to **48000 Hz**. Both WAV APIs accept optional

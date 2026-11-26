@@ -1,3 +1,6 @@
+# Local release notes (also excluded from the pub archive).
+/_docs/
+
 # Miscellaneous
 *.class
 *.log
